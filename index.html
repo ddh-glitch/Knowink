@@ -2,7 +2,7 @@
 <html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NoteCraft — GoodNotes Studio</title>
+    <title>Knowink — Studio</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -80,7 +80,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125"></path>
                 </svg>
             </div>
-            <h1 class="text-2xl font-bold text-slate-900 tracking-tight mb-2">NoteCraft</h1>
+            <h1 class="text-2xl font-bold text-slate-900 tracking-tight mb-2">Knowink</h1>
             <p class="text-sm text-slate-500 mb-6 leading-relaxed">
                 Sign in with Google to save &amp; load notes directly from your Google Drive
             </p>
@@ -517,10 +517,10 @@
         // 1. GOOGLE OAUTH & DRIVE STORAGE CONFIG
         // ==========================================
         const REQUIRE_GOOGLE_LOGIN = true; // Toggle to false anytime to hide the Google Sign-In screen
-        const LOCAL_STORAGE_KEY = "notecraft_temp_notebooks_v1";
+        const LOCAL_STORAGE_KEY = "knowink_temp_notebooks_v1";
         const GOOGLE_CLIENT_ID = "268698113488-qmodfe5eg51c680vf5mboeae0m5mcrif.apps.googleusercontent.com";
         const DRIVE_SCOPES = "https://www.googleapis.com/auth/drive.file profile email";
-        const DRIVE_FILE_NAME = "NoteCraft-School-Notebooks.json";
+        const DRIVE_FILE_NAME = "Knowink-Notebooks.json";
 
         let tokenClient = null;
         let accessToken = null;
@@ -2287,7 +2287,7 @@
                 }
 
                 const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-                const boundary = '-------notecraft_boundary_2026';
+                const boundary = '-------knowink_boundary_2026';
                 const multipartBody =
                     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
                     `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
