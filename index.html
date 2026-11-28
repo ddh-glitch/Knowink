@@ -48,6 +48,7 @@
         /* Canvas touch action lock so Apple Pencil & finger draw smoothly */
         #ink-canvas {
             touch-action: none;
+            -webkit-touch-callout: none;
         }
         /* Editable text & sticky note styling */
         .note-editable {
@@ -637,6 +638,8 @@
         // Drawing / Interaction runtime state
         let isDrawing = false;
         let currentStroke = null;
+        let activePointerId = null;
+        let lastRenderIndex = 0;
         let lassoPolygon = [];
         let selectedStrokeIndices = [];
         let selectedObjectIds = [];
@@ -989,14 +992,66 @@
                     for (let i = 1; i < pts.length; i++) {
                         const prev = pts[i - 1];
                         const curr = pts[i];
+                        const next = pts[i + 1];
                         const pressure = curr.p !== undefined ? curr.p : 0.5;
                         ctx.lineWidth = Math.max(1, stroke.size * (0.65 + pressure * 0.7));
                         ctx.beginPath();
-                        ctx.moveTo(prev.x, prev.y);
-                        ctx.lineTo(curr.x, curr.y);
+                        if (i === 1) {
+                            ctx.moveTo(prev.x, prev.y);
+                        } else {
+                            const midPrevX = (prev.x + curr.x) / 2;
+                            const midPrevY = (prev.y + curr.y) / 2;
+                            ctx.moveTo(midPrevX, midPrevY);
+                        }
+                        if (next) {
+                            const midNextX = (curr.x + next.x) / 2;
+                            const midNextY = (curr.y + next.y) / 2;
+                            ctx.quadraticCurveTo(curr.x, curr.y, midNextX, midNextY);
+                        } else {
+                            ctx.lineTo(curr.x, curr.y);
+                        }
                         ctx.stroke();
                     }
                 }
+            }
+            ctx.restore();
+        }
+
+        // Fast incremental renderer for active strokes so iPadOS never lags on long handwriting
+        function drawIncrementalStrokeSegment(ctx, stroke, fromIdx) {
+            const pts = stroke.points;
+            if (!pts || pts.length < 2) return;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (stroke.tool === 'highlighter') {
+                ctx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                drawSingleStroke(ctx, stroke);
+                ctx.restore();
+                return;
+            }
+
+            ctx.strokeStyle = stroke.color;
+            const start = Math.max(1, fromIdx - 1);
+            for (let i = start; i < pts.length; i++) {
+                const prev = pts[i - 1];
+                const curr = pts[i];
+                const next = pts[i + 1];
+                const pressure = curr.p !== undefined ? curr.p : 0.5;
+                ctx.lineWidth = Math.max(1, stroke.size * (0.65 + pressure * 0.7));
+                ctx.beginPath();
+                if (i === 1) {
+                    ctx.moveTo(prev.x, prev.y);
+                } else {
+                    ctx.moveTo((prev.x + curr.x) / 2, (prev.y + curr.y) / 2);
+                }
+                if (next) {
+                    ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) / 2, (curr.y + next.y) / 2);
+                } else {
+                    ctx.lineTo(curr.x, curr.y);
+                }
+                ctx.stroke();
             }
             ctx.restore();
         }
@@ -1144,6 +1199,28 @@
                 y: (e.clientY - rect.top) * scaleY,
                 p: e.pressure && e.pressure > 0 ? e.pressure : 0.5
             };
+        }
+
+        // Extract high-frequency Apple Pencil & iPad touch samples (240Hz coalesced events)
+        function getCoalescedPaperPoints(e) {
+            const events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
+            if (!events || events.length === 0) {
+                return [getPaperCoords(e)];
+            }
+            const rect = inkCanvas.getBoundingClientRect();
+            const scaleX = PAPER_WIDTH / rect.width;
+            const scaleY = PAPER_HEIGHT / rect.height;
+            return events.map(ev => ({
+                x: (ev.clientX - rect.left) * scaleX,
+                y: (ev.clientY - rect.top) * scaleY,
+                p: ev.pressure && ev.pressure > 0 ? ev.pressure : 0.5
+            }));
+        }
+
+        function setWorkspaceScrollLocked(locked) {
+            const mainEl = document.querySelector('main');
+            if (!mainEl) return;
+            mainEl.style.overflow = locked ? 'hidden' : 'auto';
         }
 
         function pointInPolygon(pt, vs) {
@@ -1304,6 +1381,9 @@
 
         inkCanvas.addEventListener('pointerdown', e => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
+            // Ignore secondary palm touches while an Apple Pencil or primary finger is already writing
+            if (isDrawing && activePointerId !== null && e.pointerId !== activePointerId) return;
+
             closeAllDropdowns();
             const pt = getPaperCoords(e);
             const page = getActivePage();
@@ -1354,6 +1434,9 @@
 
             inkCanvas.setPointerCapture(e.pointerId);
             isDrawing = true;
+            activePointerId = e.pointerId;
+            lastRenderIndex = 0;
+            setWorkspaceScrollLocked(true);
 
             if (tool === 'lasso') {
                 if (lassoBounds && pt.x >= lassoBounds.minX && pt.x <= lassoBounds.maxX && pt.y >= lassoBounds.minY && pt.y <= lassoBounds.maxY) {
@@ -1381,6 +1464,8 @@
                     size: toolState.size,
                     points: [pt]
                 };
+                tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                drawSingleStroke(tempCtx, currentStroke);
             } else if (tool === 'shape') {
                 currentStroke = {
                     tool: 'shape',
@@ -1393,7 +1478,7 @@
         });
 
         inkCanvas.addEventListener('pointermove', e => {
-            if (!isDrawing) return;
+            if (!isDrawing || e.pointerId !== activePointerId) return;
             const pt = getPaperCoords(e);
             const tool = toolState.activeTool;
 
@@ -1432,7 +1517,8 @@
             }
 
             if (tool === 'eraser') {
-                eraseAtPoint(pt);
+                const samples = getCoalescedPaperPoints(e);
+                samples.forEach(sample => eraseAtPoint(sample));
                 return;
             }
 
@@ -1440,18 +1526,33 @@
 
             if (tool === 'shape') {
                 currentStroke.points[1] = pt;
+                tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                drawSingleStroke(tempCtx, currentStroke);
             } else {
-                currentStroke.points.push(pt);
+                const samples = getCoalescedPaperPoints(e);
+                const prevLen = currentStroke.points.length;
+                for (const sample of samples) {
+                    const last = currentStroke.points[currentStroke.points.length - 1];
+                    // Filter micro-jitter while keeping every smooth curve point
+                    if (!last || Math.hypot(sample.x - last.x, sample.y - last.y) >= 0.6) {
+                        currentStroke.points.push(sample);
+                    }
+                }
+                if (currentStroke.points.length > prevLen) {
+                    drawIncrementalStrokeSegment(tempCtx, currentStroke, lastRenderIndex);
+                    lastRenderIndex = currentStroke.points.length;
+                }
             }
-
-            tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
-            drawSingleStroke(tempCtx, currentStroke);
         });
 
-        inkCanvas.addEventListener('pointerup', e => {
-            if (!isDrawing) return;
+        function finishPointerStroke(e) {
+            if (!isDrawing || (e && activePointerId !== null && e.pointerId !== activePointerId)) return;
             isDrawing = false;
-            try { inkCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+            activePointerId = null;
+            setWorkspaceScrollLocked(false);
+            if (e) {
+                try { inkCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+            }
 
             const tool = toolState.activeTool;
             const page = getActivePage();
@@ -1503,7 +1604,10 @@
                 saveData();
                 renderSidebarPages();
             }
-        });
+        }
+
+        inkCanvas.addEventListener('pointerup', finishPointerStroke);
+        inkCanvas.addEventListener('pointercancel', finishPointerStroke);
 
         // ==========================================
         // 8. SIDEBAR RENDERING & LIVE THUMBNAILS
