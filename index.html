@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NoteCraft — GoodNotes Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            min-height: 100vh;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Hide scrollbars cleanly where desired */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom subtle scrollbars for workspace & sidebar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        /* Canvas touch action lock so Apple Pencil & finger draw smoothly */
+        #ink-canvas {
+            touch-action: none;
+        }
+        /* Editable text & sticky note styling */
+        .note-editable {
+            user-select: text;
+            -webkit-user-select: text;
+            outline: none;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95) translateY(-4px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.14s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- LOGIN & CLOUD WORKSPACE GATEWAY SCREEN                                -->
+    <!-- ===================================================================== -->
+    <div id="login-screen" class="fixed inset-0 z-50 bg-slate-100 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.12)] border border-slate-200/80 p-8 sm:p-10 animate-pop text-center">
+            <!-- App Brand Header -->
+            <div class="flex flex-col items-center mb-7">
+                <div class="w-16 h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">NoteCraft</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1.5">Sign in with Google to save &amp; load notes directly from your Google Drive</p>
+            </div>
+
+            <div id="login-error-box" class="hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-600 font-medium mb-4 text-left leading-relaxed"></div>
+
+            <!-- One-Tap Google Drive Sign-In Button -->
+            <button id="google-signin-btn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-white border border-slate-300 active:bg-slate-50 text-slate-800 text-sm font-semibold shadow-sm transition flex items-center justify-center gap-3">
+                <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                </svg>
+                <span>Sign in with Google</span>
+            </button>
+
+            <p class="text-[11px] text-slate-400 mt-6 leading-relaxed">
+                All notebooks are saved automatically to your personal Google Drive.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN WORKSPACE HEADER BAR                                             -->
+    <!-- ===================================================================== -->
+    <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 flex-nowrap z-30 flex-shrink-0">
+        <!-- Left: Sidebar Toggle, Notebook Title, Sync Badge & Undo/Redo -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button id="toggle-sidebar-btn" aria-label="Toggle Sidebar" class="p-2 rounded-xl text-slate-600 active:bg-slate-100 transition flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="header-notebook-badge" class="w-3 h-3 rounded-full bg-blue-500 flex-shrink-0"></span>
+                <span id="header-notebook-title" class="text-sm sm:text-base font-bold text-slate-800 truncate max-w-[110px] sm:max-w-[180px]">Welcome</span>
+                <span id="cloud-sync-badge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold flex-shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                    <span id="cloud-sync-text">Google Drive</span>
+                </span>
+            </div>
+
+            <div class="h-5 w-px bg-slate-200 mx-0.5 flex-shrink-0"></div>
+
+            <div class="flex items-center gap-1 flex-shrink-0">
+                <button id="undo-btn" aria-label="Undo" disabled class="p-2 rounded-xl text-slate-600 disabled:opacity-35 active:bg-slate-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>
+                    </svg>
+                </button>
+                <button id="redo-btn" aria-label="Redo" disabled class="p-2 rounded-xl text-slate-600 disabled:opacity-35 active:bg-slate-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Center: Core Creative Tools Pill (Select First) -->
+        <div class="flex items-center gap-2 sm:gap-3 bg-slate-100/90 border border-slate-200/80 rounded-2xl px-2.5 py-1 flex-shrink-0">
+            <!-- Select / Lasso Tool -->
+            <button data-tool="lasso" aria-label="Select Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
+                </svg>
+            </button>
+            <!-- Pen Tool -->
+            <button data-tool="pen" aria-label="Pen Tool" class="tool-btn p-2 rounded-xl bg-blue-600 text-white shadow-sm transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                </svg>
+            </button>
+            <!-- Highlighter Tool -->
+            <button data-tool="highlighter" aria-label="Highlighter Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                </svg>
+            </button>
+            <!-- Eraser Tool -->
+            <button data-tool="eraser" aria-label="Eraser Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                </svg>
+            </button>
+            <!-- Shapes Tool -->
+            <button data-tool="shape" aria-label="Shapes Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                </svg>
+            </button>
+            <!-- Text Box Tool -->
+            <button data-tool="text" aria-label="Text Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8"></path>
+                </svg>
+            </button>
+            <!-- Sticky Note Tool -->
+            <button data-tool="sticky" aria-label="Sticky Note Tool" class="tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Right: Add Page, Paper Style, Zoom & Export -->
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+            <button id="add-page-btn" aria-label="New Page" class="px-3 py-2 rounded-xl bg-blue-600 active:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <span class="hidden lg:inline">New Page</span>
+            </button>
+
+            <button id="template-menu-btn" aria-label="Paper Style" class="p-2 rounded-xl border border-slate-200 bg-white active:bg-slate-100 text-slate-600 transition">
+                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </button>
+
+            <div class="hidden sm:flex items-center bg-slate-100 rounded-xl px-1.5 py-1 border border-slate-200/80">
+                <button id="zoom-out-btn" aria-label="Zoom Out" class="p-1 rounded-lg text-slate-600 active:bg-white transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
+                </button>
+                <span id="zoom-level-text" class="text-xs font-semibold text-slate-700 px-2 min-w-[44px] text-center">100%</span>
+                <button id="zoom-in-btn" aria-label="Zoom In" class="p-1 rounded-lg text-slate-600 active:bg-white transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                </button>
+            </div>
+
+            <button id="export-menu-btn" aria-label="Export" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white active:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+                <span class="hidden xl:inline pointer-events-none">Export</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- COLLAPSIBLE HORIZONTAL TOOL OPTIONS SUB-BAR (HIDDEN BY DEFAULT)       -->
+    <!-- ===================================================================== -->
+    <div id="options-bar-wrapper" class="hidden bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-1.5 flex items-center justify-center z-20 flex-shrink-0">
+        <!-- Pen & Highlighter Options -->
+        <div id="pen-options-group" class="hidden items-center gap-3">
+            <div class="flex items-center gap-1.5">
+                <button data-size="2" aria-label="Fine Stroke" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-800"></span>
+                </button>
+                <button data-size="4" aria-label="Medium Stroke" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center bg-blue-50 ring-1 ring-blue-500 transition">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>
+                </button>
+                <button data-size="8" aria-label="Bold Stroke" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-3.5 h-3.5 rounded-full bg-slate-800"></span>
+                </button>
+            </div>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div id="color-palette" class="flex items-center gap-2"></div>
+        </div>
+
+        <!-- Eraser Options -->
+        <div id="eraser-options-group" class="hidden items-center gap-3">
+            <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
+                <button data-eraser-mode="partial" class="eraser-mode-btn px-2.5 h-7 rounded-lg text-xs font-medium bg-blue-600 text-white transition">Partial</button>
+                <button data-eraser-mode="stroke" class="eraser-mode-btn px-2.5 h-7 rounded-lg text-xs font-medium text-slate-600 active:bg-slate-100 transition">Whole Stroke</button>
+            </div>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div class="flex items-center gap-1.5">
+                <button data-eraser-size="14" aria-label="Small Eraser" class="eraser-size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-2.5 h-2.5 rounded-full border border-slate-500"></span>
+                </button>
+                <button data-eraser-size="26" aria-label="Medium Eraser" class="eraser-size-btn w-7 h-7 rounded-lg flex items-center justify-center bg-blue-50 ring-1 ring-blue-500 transition">
+                    <span class="w-3.5 h-3.5 rounded-full border border-slate-500"></span>
+                </button>
+                <button data-eraser-size="44" aria-label="Large Eraser" class="eraser-size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-4.5 h-4.5 rounded-full border border-slate-500"></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Shapes Options -->
+        <div id="shape-options-group" class="hidden items-center gap-3">
+            <div class="flex items-center gap-1.5">
+                <button data-shape="rect" aria-label="Rectangle" class="shape-type-btn w-7 h-7 rounded-lg flex items-center justify-center bg-blue-50 text-blue-600 ring-1 ring-blue-500 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"></rect></svg>
+                </button>
+                <button data-shape="circle" aria-label="Circle" class="shape-type-btn w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 active:bg-slate-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle></svg>
+                </button>
+                <button data-shape="triangle" aria-label="Triangle" class="shape-type-btn w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 active:bg-slate-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 4 21 19 3 19"></polygon></svg>
+                </button>
+            </div>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div class="flex items-center gap-1.5">
+                <button data-size="2" aria-label="Thin Border" class="shape-size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-3.5 h-0.5 bg-slate-800 rounded"></span>
+                </button>
+                <button data-size="4" aria-label="Medium Border" class="shape-size-btn w-7 h-7 rounded-lg flex items-center justify-center bg-blue-50 ring-1 ring-blue-500 transition">
+                    <span class="w-3.5 h-1 bg-slate-800 rounded"></span>
+                </button>
+                <button data-size="7" aria-label="Thick Border" class="shape-size-btn w-7 h-7 rounded-lg flex items-center justify-center active:bg-slate-100 transition">
+                    <span class="w-3.5 h-1.5 bg-slate-800 rounded"></span>
+                </button>
+            </div>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div id="shape-color-palette" class="flex items-center gap-2"></div>
+        </div>
+
+        <!-- Text Options -->
+        <div id="text-options-group" class="hidden items-center gap-3">
+            <div class="flex items-center gap-1">
+                <button data-font-size="14" class="font-size-btn px-2 h-7 rounded-lg text-xs font-medium text-slate-600 active:bg-slate-100 transition">Small</button>
+                <button data-font-size="18" class="font-size-btn px-2 h-7 rounded-lg text-xs font-medium bg-blue-50 text-blue-600 ring-1 ring-blue-500 transition">Medium</button>
+                <button data-font-size="26" class="font-size-btn px-2 h-7 rounded-lg text-xs font-medium text-slate-600 active:bg-slate-100 transition">Large</button>
+            </div>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div id="text-color-palette" class="flex items-center gap-2"></div>
+        </div>
+
+        <!-- Lasso Selection Actions -->
+        <div id="lasso-options-group" class="hidden items-center gap-2">
+            <span class="text-xs text-slate-500 font-medium">Drag selection to move</span>
+            <button id="delete-selection-btn" class="hidden px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold items-center gap-1 active:bg-red-100 transition">Delete</button>
+            <button id="deselect-lasso-btn" class="hidden px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold items-center gap-1 active:bg-slate-200 transition">Done</button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FLOATING POPOVER MENUS (PAPER STYLE & EXPORT)                         -->
+    <!-- ===================================================================== -->
+    <div id="template-dropdown" class="hidden fixed top-14 right-24 sm:right-36 z-50 w-52 bg-white rounded-2xl shadow-[0_12px_36px_rgba(15,23,42,0.16)] border border-slate-200 p-1.5 animate-pop">
+        <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Paper Style</div>
+        <button data-template="blank" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">Blank Paper</button>
+        <button data-template="ruled" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">College Ruled</button>
+        <button data-template="small_boxes" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">Small Grid</button>
+        <button data-template="large_boxes" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">Large Grid</button>
+        <button data-template="dotted" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">Dotted Grid</button>
+        <button data-template="cornell" class="template-option w-full text-left px-3 py-2 rounded-xl text-xs text-slate-700 active:bg-slate-100 transition">Cornell Notes</button>
+    </div>
+
+    <div id="export-dropdown" class="hidden fixed top-14 right-3 z-50 w-56 bg-white rounded-2xl shadow-[0_12px_36px_rgba(15,23,42,0.16)] border border-slate-200 p-1.5 animate-pop">
+        <button id="export-png-btn" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 active:bg-slate-100 transition">Download Page as PNG</button>
+        <button id="backup-gdrive-btn" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-blue-600 active:bg-blue-50 transition">Download JSON Backup</button>
+        <button id="export-print-btn" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 active:bg-slate-100 transition">Print / Save as PDF</button>
+        <div class="my-1 border-t border-slate-100"></div>
+        <button id="clear-page-btn" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-red-600 active:bg-red-50 transition">Clear Current Page</button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN BODY: LEFT SIDEBAR + INTERACTIVE PAPER CANVAS                    -->
+    <!-- ===================================================================== -->
+    <div class="flex-1 flex overflow-hidden relative">
+        <!-- Left Sidebar -->
+        <aside id="left-sidebar" class="w-64 sm:w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0 z-20">
+            <!-- Student Google Account Profile Header -->
+            <div class="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div id="sidebar-user-avatar" class="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">S</div>
+                    <div class="min-w-0">
+                        <div id="sidebar-user-name" class="text-xs font-bold text-slate-800 truncate">Student</div>
+                        <div id="sidebar-user-email" class="text-[10px] text-slate-400 truncate">student@school.edu</div>
+                    </div>
+                </div>
+                <button id="sign-out-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-600 text-[11px] font-semibold flex-shrink-0 transition">Sign Out</button>
+            </div>
+
+            <!-- Notebooks Section -->
+            <div class="p-3.5 border-b border-slate-100">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Notebooks</span>
+                    <button id="open-new-notebook-btn" class="text-xs font-semibold text-blue-600 active:text-blue-700 transition">+ New</button>
+                </div>
+                <div id="notebooks-list" class="space-y-1 max-h-36 overflow-y-auto custom-scroll"></div>
+            </div>
+
+            <!-- Pages Thumbnails Grid -->
+            <div class="flex-1 flex flex-col overflow-hidden p-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pages in Notebook</span>
+                    <span id="sidebar-page-count" class="text-[11px] font-semibold text-slate-500">1 page</span>
+                </div>
+                <div id="pages-grid" class="flex-1 overflow-y-auto custom-scroll grid grid-cols-2 gap-2.5 content-start items-start pr-0.5"></div>
+            </div>
+        </aside>
+
+        <!-- Scrollable Paper Workspace -->
+        <main class="flex-1 overflow-auto custom-scroll bg-slate-100 flex justify-center items-start p-4 sm:p-8">
+            <div id="paper-zoom-wrapper" style="transform-origin: top center; transition: transform 0.12s ease-out;">
+                <div id="paper-sheet" class="relative bg-white shadow-[0_12px_40px_rgba(15,23,42,0.10)] rounded-sm overflow-hidden" style="width: 816px; height: 1056px;">
+                    <canvas id="bg-canvas" width="816" height="1056" class="absolute inset-0 pointer-events-none"></canvas>
+                    <canvas id="ink-canvas" width="816" height="1056" class="absolute inset-0"></canvas>
+                    <canvas id="temp-canvas" width="816" height="1056" class="absolute inset-0 pointer-events-none"></canvas>
+                    <div id="objects-layer" class="absolute inset-0 pointer-events-none"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS (NEW NOTEBOOK & CONFIRMATION DIALOG)                           -->
+    <!-- ===================================================================== -->
+    <div id="new-notebook-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 animate-pop">
+            <h3 class="text-base font-bold text-slate-900 mb-4">Create New Notebook</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Notebook Title</label>
+                    <input id="new-notebook-title" type="text" placeholder="e.g., Chemistry Notes" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Cover Color</label>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" data-nb-color="#3b82f6" class="nb-color-btn w-7 h-7 rounded-full bg-blue-500 ring-2 ring-offset-2 ring-blue-500"></button>
+                        <button type="button" data-nb-color="#10b981" class="nb-color-btn w-7 h-7 rounded-full bg-emerald-500"></button>
+                        <button type="button" data-nb-color="#f59e0b" class="nb-color-btn w-7 h-7 rounded-full bg-amber-500"></button>
+                        <button type="button" data-nb-color="#ef4444" class="nb-color-btn w-7 h-7 rounded-full bg-red-500"></button>
+                        <button type="button" data-nb-color="#8b5cf6" class="nb-color-btn w-7 h-7 rounded-full bg-violet-500"></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Default Paper Style</label>
+                    <select id="new-notebook-template" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-blue-500">
+                        <option value="small_boxes">Small Grid</option>
+                        <option value="ruled">College Ruled</option>
+                        <option value="blank">Blank Paper</option>
+                        <option value="large_boxes">Large Grid</option>
+                        <option value="dotted">Dotted Grid</option>
+                        <option value="cornell">Cornell Notes</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-6">
+                <button id="cancel-notebook-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 active:bg-slate-100 transition">Cancel</button>
+                <button id="create-notebook-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white active:bg-blue-700 transition">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-xs bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 animate-pop">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-1.5">Confirm</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 leading-relaxed mb-5">Are you sure?</p>
+            <div class="flex items-center justify-end gap-2">
+                <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 active:bg-slate-100 transition">Cancel</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white active:bg-red-700 transition">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC (100% Direct Google Drive Storage)                  -->
+    <!-- ===================================================================== -->
+    <script>
+        // ==========================================
+        // 1. GOOGLE IDENTITY & GOOGLE DRIVE STORAGE
+        // ==========================================
+        const SCHOOL_GOOGLE_CLIENT_ID = '268698113488-qmodfe5eg51c680vf5mboeae0m5mcrif.apps.googleusercontent.com';
+
+        let googleTokenClient = null;
+        let googleAccessToken = null;
+        let googleDriveFileId = null;
+        let activeProfile = null;
+        let driveSaveTimer = null;
+        const DRIVE_FILE_NAME = 'NoteCraft-School-Notebooks.json';
+        const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+
+        function getActiveClientId() {
+            return SCHOOL_GOOGLE_CLIENT_ID;
+        }
+
+        function setSyncStatus(state) {
+            const badge = document.getElementById('cloud-sync-badge');
+            const text = document.getElementById('cloud-sync-text');
+            if (!badge || !text) return;
+            if (state === 'saving') {
+                badge.className = 'hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold flex-shrink-0';
+                text.textContent = 'Saving to Drive...';
+            } else if (state === 'error') {
+                badge.className = 'hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[10px] font-semibold flex-shrink-0';
+                text.textContent = 'Drive Reconnect Needed';
+            } else {
+                badge.className = 'hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold flex-shrink-0';
+                text.textContent = 'Google Drive';
+            }
+        }
+
+        async function fetchGoogleUserProfile(token) {
+            const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!res.ok) {
+                throw new Error('Could not verify your Google account profile.');
+            }
+            const info = await res.json();
+            return {
+                name: info.name || info.given_name || 'Student',
+                email: info.email || 'student@school.edu'
+            };
+        }
+
+        async function loadFromStudentGoogleDrive() {
+            if (!googleAccessToken) return;
+            setSyncStatus('saving');
+            const query = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`, {
+                headers: { Authorization: `Bearer ${googleAccessToken}` }
+            });
+            if (!searchRes.ok) {
+                throw new Error('Unable to access your Google Drive files.');
+            }
+            const searchData = await searchRes.json();
+
+            if (searchData.files && searchData.files.length > 0) {
+                googleDriveFileId = searchData.files[0].id;
+                const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${googleDriveFileId}?alt=media`, {
+                    headers: { Authorization: `Bearer ${googleAccessToken}` }
+                });
+                if (fileRes.ok) {
+                    const parsed = await fileRes.json();
+                    if (parsed && Array.isArray(parsed.notebooks) && parsed.notebooks.length > 0) {
+                        appData = parsed;
+                        setSyncStatus('gdrive');
+                        return;
+                    }
+                }
+            }
+
+            // First-time student: create the Welcome notebook directly in their Google Drive
+            appData = createDefaultData();
+            await persistToGoogleDriveNow();
+        }
+
+        async function persistToGoogleDriveNow() {
+            if (!activeProfile || !googleAccessToken) return;
+            try {
+                setSyncStatus('saving');
+                const content = JSON.stringify(appData);
+
+                if (!googleDriveFileId) {
+                    const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+                    const boundary = '-------notecraft_boundary_314159';
+                    const body =
+                        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+                        `${JSON.stringify(metadata)}\r\n` +
+                        `--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
+                        `${content}\r\n--${boundary}--`;
+
+                    const createRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${googleAccessToken}`,
+                            'Content-Type': `multipart/related; boundary=${boundary}`
+                        },
+                        body
+                    });
+                    if (!createRes.ok) throw new Error('Drive create failed');
+                    const created = await createRes.json();
+                    googleDriveFileId = created.id;
+                } else {
+                    const updateRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${googleDriveFileId}?uploadType=media`, {
+                        method: 'PATCH',
+                        headers: {
+                            Authorization: `Bearer ${googleAccessToken}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: content
+                    });
+                    if (!updateRes.ok) throw new Error('Drive update failed');
+                }
+                setSyncStatus('gdrive');
+            } catch (err) {
+                console.warn('Google Drive save failed:', err);
+                setSyncStatus('error');
+            }
+        }
+
+        function saveData() {
+            if (!activeProfile || !googleAccessToken) return;
+            setSyncStatus('saving');
+            clearTimeout(driveSaveTimer);
+            driveSaveTimer = setTimeout(() => {
+                persistToGoogleDriveNow();
+            }, 600);
+        }
+
+        // ==========================================
+        // 2. STATE & CONSTANTS
+        // ==========================================
+        const PAPER_WIDTH = 816;
+        const PAPER_HEIGHT = 1056;
+
+        const TEMPLATE_NAMES = {
+            blank: 'Blank Paper',
+            ruled: 'College Ruled',
+            small_boxes: 'Small Grid',
+            large_boxes: 'Large Grid',
+            dotted: 'Dotted Grid',
+            cornell: 'Cornell Notes'
+        };
+
+        const INK_COLORS = [
+            '#1e293b', // Slate Black
+            '#2563eb', // Royal Blue
+            '#dc2626', // Crimson Red
+            '#059669', // Emerald Green
+            '#7c3aed', // Violet
+            '#ea580c'  // Amber Orange
+        ];
+
+        const HIGHLIGHT_COLORS = [
+            '#facc15', // Yellow
+            '#4ade80', // Green
+            '#38bdf8', // Sky Blue
+            '#f472b6', // Pink
+            '#fb923c'  // Orange
+        ];
+
+        const STICKY_COLORS = [
+            '#fef08a', // Classic Yellow
+            '#bae6fd', // Soft Blue
+            '#bbf7d0', // Mint Green
+            '#fbcfe8'  // Pastel Pink
+        ];
+
+        let appData = {
+            activeNotebookId: null,
+            activePageIndex: 0,
+            notebooks: []
+        };
+
+        let toolState = {
+            activeTool: 'pen',
+            optionsOpen: false, // Hidden by default on launch
+            color: '#1e293b',
+            highlightColor: '#facc15',
+            size: 4,
+            shapeType: 'rect',
+            shapeColor: '#2563eb',
+            shapeSize: 4,
+            eraserMode: 'partial',
+            eraserSize: 26,
+            fontSize: 18,
+            textColor: '#1e293b',
+            zoom: 1,
+            sidebarOpen: window.innerWidth >= 768
+        };
+
+        let undoStack = [];
+        let redoStack = [];
+        let confirmCallback = null;
+        let selectedNewNotebookColor = '#3b82f6';
+
+        // Drawing / Interaction runtime state
+        let isDrawing = false;
+        let currentStroke = null;
+        let lassoPolygon = [];
+        let selectedStrokeIndices = [];
+        let selectedObjectIds = [];
+        let lassoBounds = null;
+        let isDraggingSelection = false;
+        let dragStartPt = null;
+
+        // DOM references
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const inkCanvas = document.getElementById('ink-canvas');
+        const inkCtx = inkCanvas.getContext('2d');
+        const tempCanvas = document.getElementById('temp-canvas');
+        const tempCtx = tempCanvas.getContext('2d');
+        const objectsLayer = document.getElementById('objects-layer');
+        const paperZoomWrapper = document.getElementById('paper-zoom-wrapper');
+        const paperSheet = document.getElementById('paper-sheet');
+
+        // ==========================================
+        // 3. INITIALIZATION & DEFAULT WELCOME NOTEBOOK
+        // ==========================================
+        function createDefaultData() {
+            const welcomeId = 'nb-' + Date.now();
+            return {
+                activeNotebookId: welcomeId,
+                activePageIndex: 0,
+                notebooks: [
+                    {
+                        id: welcomeId,
+                        title: 'Welcome',
+                        color: '#3b82f6',
+                        defaultTemplate: 'small_boxes',
+                        pages: [
+                            {
+                                id: 'pg-welcome-1',
+                                template: 'small_boxes',
+                                strokes: [
+                                    // Sample freehand wave stroke in the Pen section
+                                    {
+                                        tool: 'pen',
+                                        color: '#2563eb',
+                                        size: 4,
+                                        points: [
+                                            { x: 95, y: 278, p: 0.4 },
+                                            { x: 118, y: 254, p: 0.65 },
+                                            { x: 145, y: 278, p: 0.8 },
+                                            { x: 172, y: 254, p: 0.65 },
+                                            { x: 198, y: 278, p: 0.45 },
+                                            { x: 225, y: 254, p: 0.7 },
+                                            { x: 252, y: 278, p: 0.5 }
+                                        ]
+                                    },
+                                    // Sample geometric shapes in the Shapes section
+                                    {
+                                        tool: 'shape',
+                                        shapeType: 'rect',
+                                        color: '#059669',
+                                        size: 4,
+                                        points: [
+                                            { x: 96, y: 472, p: 0.5 },
+                                            { x: 196, y: 548, p: 0.5 }
+                                        ]
+                                    },
+                                    {
+                                        tool: 'shape',
+                                        shapeType: 'circle',
+                                        color: '#7c3aed',
+                                        size: 4,
+                                        points: [
+                                            { x: 232, y: 470, p: 0.5 },
+                                            { x: 312, y: 550, p: 0.5 }
+                                        ]
+                                    },
+                                    {
+                                        tool: 'shape',
+                                        shapeType: 'triangle',
+                                        color: '#ea580c',
+                                        size: 4,
+                                        points: [
+                                            { x: 344, y: 470, p: 0.5 },
+                                            { x: 428, y: 550, p: 0.5 }
+                                        ]
+                                    },
+                                    // Sample draggable checkmark stroke in the Select section
+                                    {
+                                        tool: 'pen',
+                                        color: '#dc2626',
+                                        size: 7,
+                                        points: [
+                                            { x: 112, y: 745, p: 0.6 },
+                                            { x: 138, y: 774, p: 0.85 },
+                                            { x: 186, y: 718, p: 0.65 }
+                                        ]
+                                    }
+                                ],
+                                objects: [
+                                    {
+                                        id: 'obj-w-title',
+                                        type: 'text',
+                                        x: 64,
+                                        y: 48,
+                                        width: 520,
+                                        text: 'Welcome to NoteCraft',
+                                        fontSize: 26,
+                                        color: '#1e293b'
+                                    },
+                                    {
+                                        id: 'obj-w-sub',
+                                        type: 'text',
+                                        x: 64,
+                                        y: 86,
+                                        width: 660,
+                                        text: 'Quick guide to your three essential tools — practice right on this page!',
+                                        fontSize: 15,
+                                        color: '#64748b'
+                                    },
+                                    {
+                                        id: 'obj-w-pen',
+                                        type: 'text',
+                                        x: 64,
+                                        y: 156,
+                                        width: 660,
+                                        text: '1. Pen Tool\n• Tap the Pen icon in the top bar and write smoothly with Apple Pencil or finger.\n• Tap the active Pen icon a second time to open stroke sizes and ink colors.',
+                                        fontSize: 15,
+                                        color: '#1e293b'
+                                    },
+                                    {
+                                        id: 'obj-w-shapes',
+                                        type: 'text',
+                                        x: 64,
+                                        y: 364,
+                                        width: 660,
+                                        text: '2. Shapes Tool\n• Tap the Shapes icon, then drag across the page to snap clean rectangles, circles, or triangles.\n• Tap the active Shapes icon a second time to switch shape styles, thickness, or color.',
+                                        fontSize: 15,
+                                        color: '#1e293b'
+                                    },
+                                    {
+                                        id: 'obj-w-select',
+                                        type: 'text',
+                                        x: 64,
+                                        y: 604,
+                                        width: 660,
+                                        text: '3. Select Tool\n• Tap the Select icon first in the toolbar, then draw a loop around the red checkmark below.\n• Once highlighted, drag anywhere inside the selection box to move it—or tap Delete.',
+                                        fontSize: 15,
+                                        color: '#1e293b'
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        function getActiveNotebook() {
+            return appData.notebooks.find(nb => nb.id === appData.activeNotebookId) || appData.notebooks[0];
+        }
+
+        function getActivePage() {
+            const nb = getActiveNotebook();
+            if (!nb.pages[appData.activePageIndex]) {
+                appData.activePageIndex = 0;
+            }
+            return nb.pages[appData.activePageIndex];
+        }
+
+        // ==========================================
+        // 4. UNDO / REDO SNAPSHOTS
+        // ==========================================
+        function pushUndoSnapshot() {
+            const page = getActivePage();
+            undoStack.push(JSON.stringify({
+                strokes: page.strokes,
+                objects: page.objects,
+                template: page.template
+            }));
+            if (undoStack.length > 40) undoStack.shift();
+            redoStack = [];
+            updateUndoRedoButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            const page = getActivePage();
+            redoStack.push(JSON.stringify({
+                strokes: page.strokes,
+                objects: page.objects,
+                template: page.template
+            }));
+            const prev = JSON.parse(undoStack.pop());
+            page.strokes = prev.strokes;
+            page.objects = prev.objects;
+            page.template = prev.template;
+            clearSelection();
+            saveData();
+            renderAll();
+            updateUndoRedoButtons();
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            const page = getActivePage();
+            undoStack.push(JSON.stringify({
+                strokes: page.strokes,
+                objects: page.objects,
+                template: page.template
+            }));
+            const next = JSON.parse(redoStack.pop());
+            page.strokes = next.strokes;
+            page.objects = next.objects;
+            page.template = next.template;
+            clearSelection();
+            saveData();
+            renderAll();
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('undo-btn').disabled = undoStack.length === 0;
+            document.getElementById('redo-btn').disabled = redoStack.length === 0;
+        }
+
+        // ==========================================
+        // 5. PAPER TEMPLATES & STROKE RENDERING
+        // ==========================================
+        function drawPaperTemplate(ctx, template, w, h) {
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            if (template === 'ruled') {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                for (let y = 96; y < h - 40; y += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                    ctx.stroke();
+                }
+                // Red margin line
+                ctx.strokeStyle = '#fda4af';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(88, 0);
+                ctx.lineTo(88, h);
+                ctx.stroke();
+            } else if (template === 'small_boxes' || template === 'large_boxes') {
+                const step = template === 'small_boxes' ? 24 : 44;
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                for (let x = step; x < w; x += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, h);
+                    ctx.stroke();
+                }
+                for (let y = step; y < h; y += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                    ctx.stroke();
+                }
+            } else if (template === 'dotted') {
+                ctx.fillStyle = '#94a3b8';
+                const step = 28;
+                for (let x = step; x < w; x += step) {
+                    for (let y = step; y < h; y += step) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (template === 'cornell') {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                for (let y = 110; y < h - 150; y += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(220, y);
+                    ctx.lineTo(w - 32, y);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 108);
+                ctx.lineTo(w, 108);
+                ctx.moveTo(210, 108);
+                ctx.lineTo(210, h - 140);
+                ctx.moveTo(0, h - 140);
+                ctx.lineTo(w, h - 140);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawSingleStroke(ctx, stroke) {
+            if (!stroke || !stroke.points || stroke.points.length === 0) return;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (stroke.tool === 'highlighter') {
+                ctx.globalAlpha = 0.34;
+                ctx.globalCompositeOperation = 'multiply';
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.size * 3.2;
+                ctx.beginPath();
+                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+                for (let i = 1; i < stroke.points.length; i++) {
+                    ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                }
+                if (stroke.points.length === 1) {
+                    ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y);
+                }
+                ctx.stroke();
+            } else if (stroke.tool === 'shape') {
+                const p1 = stroke.points[0];
+                const p2 = stroke.points[stroke.points.length - 1];
+                const minX = Math.min(p1.x, p2.x);
+                const minY = Math.min(p1.y, p2.y);
+                const w = Math.abs(p2.x - p1.x);
+                const h = Math.abs(p2.y - p1.y);
+
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.size;
+                ctx.beginPath();
+
+                if (stroke.shapeType === 'circle') {
+                    ctx.ellipse(minX + w / 2, minY + h / 2, Math.max(2, w / 2), Math.max(2, h / 2), 0, 0, Math.PI * 2);
+                } else if (stroke.shapeType === 'triangle') {
+                    ctx.moveTo(minX + w / 2, minY);
+                    ctx.lineTo(minX + w, minY + h);
+                    ctx.lineTo(minX, minY + h);
+                    ctx.closePath();
+                } else {
+                    // Default: Rectangle
+                    ctx.rect(minX, minY, w, h);
+                }
+                ctx.stroke();
+            } else {
+                // Pressure-sensitive Pen
+                ctx.strokeStyle = stroke.color;
+                ctx.fillStyle = stroke.color;
+                const pts = stroke.points;
+                if (pts.length === 1) {
+                    ctx.beginPath();
+                    ctx.arc(pts[0].x, pts[0].y, (stroke.size * (0.6 + (pts[0].p || 0.5) * 0.8)) / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    for (let i = 1; i < pts.length; i++) {
+                        const prev = pts[i - 1];
+                        const curr = pts[i];
+                        const pressure = curr.p !== undefined ? curr.p : 0.5;
+                        ctx.lineWidth = Math.max(1, stroke.size * (0.65 + pressure * 0.7));
+                        ctx.beginPath();
+                        ctx.moveTo(prev.x, prev.y);
+                        ctx.lineTo(curr.x, curr.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            ctx.restore();
+        }
+
+        function renderPaperCanvas() {
+            const page = getActivePage();
+            drawPaperTemplate(bgCtx, page.template, PAPER_WIDTH, PAPER_HEIGHT);
+
+            inkCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            for (const stroke of page.strokes) {
+                drawSingleStroke(inkCtx, stroke);
+            }
+        }
+
+        // ==========================================
+        // 6. FLOATING OBJECTS (TEXT & STICKY NOTES)
+        // ==========================================
+        function renderObjects() {
+            const page = getActivePage();
+            objectsLayer.innerHTML = '';
+
+            page.objects.forEach(obj => {
+                const isSelected = selectedObjectIds.includes(obj.id);
+                const wrapper = document.createElement('div');
+                wrapper.dataset.objId = obj.id;
+                wrapper.style.left = obj.x + 'px';
+                wrapper.style.top = obj.y + 'px';
+                wrapper.style.width = (obj.width || 220) + 'px';
+
+                if (obj.type === 'sticky') {
+                    wrapper.className = `absolute pointer-events-auto rounded-xl shadow-md p-3.5 transition-shadow ${isSelected ? 'ring-2 ring-blue-600' : ''}`;
+                    wrapper.style.backgroundColor = obj.bgColor || '#fef08a';
+                    wrapper.style.minHeight = '140px';
+
+                    // Drag handle bar
+                    const handle = document.createElement('div');
+                    handle.className = 'flex items-center justify-between mb-1.5 cursor-move opacity-60';
+                    handle.innerHTML = `<span class="text-[10px] font-bold uppercase tracking-wider text-slate-700">Sticky Note</span>`;
+                    
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'w-5 h-5 rounded-full bg-black/10 text-slate-800 text-xs flex items-center justify-center';
+                    delBtn.innerHTML = '✕';
+                    delBtn.addEventListener('pointerdown', e => {
+                        e.stopPropagation();
+                        pushUndoSnapshot();
+                        page.objects = page.objects.filter(o => o.id !== obj.id);
+                        saveData();
+                        renderAll();
+                    });
+                    handle.appendChild(delBtn);
+                    wrapper.appendChild(handle);
+
+                    const body = document.createElement('div');
+                    body.contentEditable = 'true';
+                    body.className = 'note-editable text-sm text-slate-800 leading-relaxed min-h-[90px]';
+                    body.innerText = obj.text || '';
+                    body.addEventListener('input', () => {
+                        obj.text = body.innerText;
+                        saveData();
+                        renderSidebarPages();
+                    });
+                    wrapper.appendChild(body);
+                    makeElementDraggable(wrapper, handle, obj);
+                } else {
+                    // Text Box
+                    wrapper.className = `absolute pointer-events-auto rounded-lg p-1.5 ${isSelected ? 'ring-2 ring-blue-600 bg-blue-50/20' : ''}`;
+                    const textEl = document.createElement('div');
+                    textEl.contentEditable = 'true';
+                    textEl.className = 'note-editable leading-snug';
+                    textEl.style.fontSize = (obj.fontSize || 18) + 'px';
+                    textEl.style.color = obj.color || '#1e293b';
+                    textEl.innerText = obj.text || '';
+
+                    textEl.addEventListener('focus', () => {
+                        wrapper.classList.add('ring-1', 'ring-blue-400', 'bg-white/70');
+                    });
+                    textEl.addEventListener('blur', () => {
+                        wrapper.classList.remove('ring-1', 'ring-blue-400', 'bg-white/70');
+                        if (!textEl.innerText.trim()) {
+                            page.objects = page.objects.filter(o => o.id !== obj.id);
+                            saveData();
+                            renderAll();
+                        }
+                    });
+                    textEl.addEventListener('input', () => {
+                        obj.text = textEl.innerText;
+                        saveData();
+                        renderSidebarPages();
+                    });
+                    wrapper.appendChild(textEl);
+                    makeElementDraggable(wrapper, wrapper, obj);
+                }
+
+                objectsLayer.appendChild(wrapper);
+            });
+        }
+
+        function makeElementDraggable(container, handle, obj) {
+            let dragging = false;
+            let startX = 0, startY = 0, origX = 0, origY = 0;
+
+            handle.addEventListener('pointerdown', e => {
+                if (toolState.activeTool !== 'lasso' && e.target !== handle && handle === container) {
+                    if (document.activeElement === e.target) return;
+                }
+                if (toolState.activeTool === 'lasso') {
+                    e.stopPropagation();
+                    dragging = true;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    origX = obj.x;
+                    origY = obj.y;
+                    pushUndoSnapshot();
+                    handle.setPointerCapture(e.pointerId);
+                }
+            });
+
+            handle.addEventListener('pointermove', e => {
+                if (!dragging) return;
+                const dx = (e.clientX - startX) / toolState.zoom;
+                const dy = (e.clientY - startY) / toolState.zoom;
+                obj.x = Math.max(0, Math.min(PAPER_WIDTH - 60, origX + dx));
+                obj.y = Math.max(0, Math.min(PAPER_HEIGHT - 40, origY + dy));
+                container.style.left = obj.x + 'px';
+                container.style.top = obj.y + 'px';
+            });
+
+            handle.addEventListener('pointerup', () => {
+                if (!dragging) return;
+                dragging = false;
+                saveData();
+                renderSidebarPages();
+            });
+        }
+
+        // ==========================================
+        // 7. POINTER DRAWING, ERASER & LASSO SELECT
+        // ==========================================
+        function getPaperCoords(e) {
+            const rect = inkCanvas.getBoundingClientRect();
+            const scaleX = PAPER_WIDTH / rect.width;
+            const scaleY = PAPER_HEIGHT / rect.height;
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY,
+                p: e.pressure && e.pressure > 0 ? e.pressure : 0.5
+            };
+        }
+
+        function pointInPolygon(pt, vs) {
+            let x = pt.x, y = pt.y;
+            let inside = false;
+            for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+                let xi = vs[i].x, yi = vs[i].y;
+                let xj = vs[j].x, yj = vs[j].y;
+                let intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 0.0001) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function computeSelectionBounds() {
+            const page = getActivePage();
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            let hasAny = false;
+
+            selectedStrokeIndices.forEach(idx => {
+                const s = page.strokes[idx];
+                if (!s) return;
+                s.points.forEach(pt => {
+                    hasAny = true;
+                    minX = Math.min(minX, pt.x - 10);
+                    minY = Math.min(minY, pt.y - 10);
+                    maxX = Math.max(maxX, pt.x + 10);
+                    maxY = Math.max(maxY, pt.y + 10);
+                });
+            });
+
+            selectedObjectIds.forEach(id => {
+                const o = page.objects.find(item => item.id === id);
+                if (!o) return;
+                hasAny = true;
+                minX = Math.min(minX, o.x - 6);
+                minY = Math.min(minY, o.y - 6);
+                maxX = Math.max(maxX, o.x + (o.width || 200) + 6);
+                maxY = Math.max(maxY, o.y + 80);
+            });
+
+            lassoBounds = hasAny ? { minX, minY, maxX, maxY } : null;
+            updateLassoActionButtons();
+        }
+
+        function drawLassoOverlay() {
+            tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            if (lassoPolygon.length > 1) {
+                tempCtx.save();
+                tempCtx.strokeStyle = '#2563eb';
+                tempCtx.lineWidth = 2;
+                tempCtx.setLineDash([6, 4]);
+                tempCtx.beginPath();
+                tempCtx.moveTo(lassoPolygon[0].x, lassoPolygon[0].y);
+                for (let i = 1; i < lassoPolygon.length; i++) {
+                    tempCtx.lineTo(lassoPolygon[i].x, lassoPolygon[i].y);
+                }
+                tempCtx.stroke();
+                tempCtx.restore();
+            }
+
+            if (lassoBounds) {
+                tempCtx.save();
+                tempCtx.strokeStyle = '#2563eb';
+                tempCtx.fillStyle = 'rgba(37, 99, 235, 0.06)';
+                tempCtx.lineWidth = 2;
+                tempCtx.setLineDash([5, 4]);
+                const w = lassoBounds.maxX - lassoBounds.minX;
+                const h = lassoBounds.maxY - lassoBounds.minY;
+                tempCtx.fillRect(lassoBounds.minX, lassoBounds.minY, w, h);
+                tempCtx.strokeRect(lassoBounds.minX, lassoBounds.minY, w, h);
+                tempCtx.restore();
+            }
+        }
+
+        function clearSelection() {
+            lassoPolygon = [];
+            selectedStrokeIndices = [];
+            selectedObjectIds = [];
+            lassoBounds = null;
+            tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            updateLassoActionButtons();
+            renderObjects();
+        }
+
+        function updateLassoActionButtons() {
+            const hasSel = selectedStrokeIndices.length > 0 || selectedObjectIds.length > 0;
+            const delBtn = document.getElementById('delete-selection-btn');
+            const doneBtn = document.getElementById('deselect-lasso-btn');
+            if (hasSel) {
+                delBtn.classList.remove('hidden');
+                delBtn.classList.add('flex');
+                doneBtn.classList.remove('hidden');
+                doneBtn.classList.add('flex');
+            } else {
+                delBtn.classList.add('hidden');
+                delBtn.classList.remove('flex');
+                doneBtn.classList.add('hidden');
+                doneBtn.classList.remove('flex');
+            }
+        }
+
+        function eraseAtPoint(pt) {
+            const page = getActivePage();
+            const r = toolState.eraserSize / 2;
+            let changed = false;
+
+            if (toolState.eraserMode === 'stroke') {
+                const before = page.strokes.length;
+                page.strokes = page.strokes.filter(s => {
+                    return !s.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) <= r + (s.size || 4) / 2);
+                });
+                changed = page.strokes.length !== before;
+            } else {
+                const nextStrokes = [];
+                for (const s of page.strokes) {
+                    if (s.tool === 'shape') {
+                        const hit = s.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) <= r + 8);
+                        if (hit) {
+                            changed = true;
+                        } else {
+                            nextStrokes.push(s);
+                        }
+                        continue;
+                    }
+                    let segment = [];
+                    for (const p of s.points) {
+                        if (Math.hypot(p.x - pt.x, p.y - pt.y) <= r) {
+                            changed = true;
+                            if (segment.length > 1) {
+                                nextStrokes.push({ ...s, points: segment });
+                            }
+                            segment = [];
+                        } else {
+                            segment.push(p);
+                        }
+                    }
+                    if (segment.length > 1) {
+                        nextStrokes.push({ ...s, points: segment });
+                    }
+                }
+                page.strokes = nextStrokes;
+            }
+
+            if (changed) {
+                renderPaperCanvas();
+            }
+
+            tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            tempCtx.save();
+            tempCtx.strokeStyle = '#64748b';
+            tempCtx.lineWidth = 1.5;
+            tempCtx.beginPath();
+            tempCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+            tempCtx.stroke();
+            tempCtx.restore();
+        }
+
+        inkCanvas.addEventListener('pointerdown', e => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            closeAllDropdowns();
+            const pt = getPaperCoords(e);
+            const page = getActivePage();
+            const tool = toolState.activeTool;
+
+            if (tool === 'text') {
+                pushUndoSnapshot();
+                const newObj = {
+                    id: 'obj-' + Date.now(),
+                    type: 'text',
+                    x: Math.min(PAPER_WIDTH - 240, Math.max(24, pt.x)),
+                    y: Math.min(PAPER_HEIGHT - 60, Math.max(24, pt.y - 12)),
+                    width: 260,
+                    text: 'Type here...',
+                    fontSize: toolState.fontSize,
+                    color: toolState.textColor
+                };
+                page.objects.push(newObj);
+                saveData();
+                renderAll();
+                setTimeout(() => {
+                    const el = objectsLayer.querySelector(`[data-obj-id="${newObj.id}"] .note-editable`);
+                    if (el) {
+                        el.focus();
+                        document.execCommand('selectAll', false, null);
+                    }
+                }, 10);
+                return;
+            }
+
+            if (tool === 'sticky') {
+                pushUndoSnapshot();
+                const randomBg = STICKY_COLORS[page.objects.length % STICKY_COLORS.length];
+                const newSticky = {
+                    id: 'obj-' + Date.now(),
+                    type: 'sticky',
+                    x: Math.min(PAPER_WIDTH - 220, Math.max(24, pt.x - 90)),
+                    y: Math.min(PAPER_HEIGHT - 160, Math.max(24, pt.y - 40)),
+                    width: 200,
+                    bgColor: randomBg,
+                    text: 'Quick note...'
+                };
+                page.objects.push(newSticky);
+                saveData();
+                renderAll();
+                return;
+            }
+
+            inkCanvas.setPointerCapture(e.pointerId);
+            isDrawing = true;
+
+            if (tool === 'lasso') {
+                if (lassoBounds && pt.x >= lassoBounds.minX && pt.x <= lassoBounds.maxX && pt.y >= lassoBounds.minY && pt.y <= lassoBounds.maxY) {
+                    isDraggingSelection = true;
+                    dragStartPt = pt;
+                    pushUndoSnapshot();
+                } else {
+                    clearSelection();
+                    lassoPolygon = [pt];
+                }
+                return;
+            }
+
+            pushUndoSnapshot();
+
+            if (tool === 'eraser') {
+                eraseAtPoint(pt);
+                return;
+            }
+
+            if (tool === 'pen' || tool === 'highlighter') {
+                currentStroke = {
+                    tool: tool,
+                    color: tool === 'pen' ? toolState.color : toolState.highlightColor,
+                    size: toolState.size,
+                    points: [pt]
+                };
+            } else if (tool === 'shape') {
+                currentStroke = {
+                    tool: 'shape',
+                    shapeType: toolState.shapeType,
+                    color: toolState.shapeColor,
+                    size: toolState.shapeSize,
+                    points: [pt, pt]
+                };
+            }
+        });
+
+        inkCanvas.addEventListener('pointermove', e => {
+            if (!isDrawing) return;
+            const pt = getPaperCoords(e);
+            const tool = toolState.activeTool;
+
+            if (tool === 'lasso') {
+                if (isDraggingSelection && dragStartPt) {
+                    const dx = pt.x - dragStartPt.x;
+                    const dy = pt.y - dragStartPt.y;
+                    dragStartPt = pt;
+                    const page = getActivePage();
+
+                    selectedStrokeIndices.forEach(idx => {
+                        const s = page.strokes[idx];
+                        if (s) {
+                            s.points.forEach(p => {
+                                p.x += dx;
+                                p.y += dy;
+                            });
+                        }
+                    });
+                    selectedObjectIds.forEach(id => {
+                        const o = page.objects.find(item => item.id === id);
+                        if (o) {
+                            o.x += dx;
+                            o.y += dy;
+                        }
+                    });
+                    computeSelectionBounds();
+                    renderPaperCanvas();
+                    renderObjects();
+                    drawLassoOverlay();
+                } else {
+                    lassoPolygon.push(pt);
+                    drawLassoOverlay();
+                }
+                return;
+            }
+
+            if (tool === 'eraser') {
+                eraseAtPoint(pt);
+                return;
+            }
+
+            if (!currentStroke) return;
+
+            if (tool === 'shape') {
+                currentStroke.points[1] = pt;
+            } else {
+                currentStroke.points.push(pt);
+            }
+
+            tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            drawSingleStroke(tempCtx, currentStroke);
+        });
+
+        inkCanvas.addEventListener('pointerup', e => {
+            if (!isDrawing) return;
+            isDrawing = false;
+            try { inkCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+            const tool = toolState.activeTool;
+            const page = getActivePage();
+
+            if (tool === 'lasso') {
+                if (isDraggingSelection) {
+                    isDraggingSelection = false;
+                    dragStartPt = null;
+                    saveData();
+                    renderSidebarPages();
+                    return;
+                }
+
+                if (lassoPolygon.length > 4) {
+                    selectedStrokeIndices = [];
+                    page.strokes.forEach((s, idx) => {
+                        if (s.points.some(p => pointInPolygon(p, lassoPolygon))) {
+                            selectedStrokeIndices.push(idx);
+                        }
+                    });
+                    selectedObjectIds = [];
+                    page.objects.forEach(o => {
+                        const cx = o.x + (o.width || 160) / 2;
+                        const cy = o.y + 30;
+                        if (pointInPolygon({ x: cx, y: cy }, lassoPolygon)) {
+                            selectedObjectIds.push(o.id);
+                        }
+                    });
+                }
+                lassoPolygon = [];
+                computeSelectionBounds();
+                renderObjects();
+                drawLassoOverlay();
+                return;
+            }
+
+            if (tool === 'eraser') {
+                tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                saveData();
+                renderSidebarPages();
+                return;
+            }
+
+            if (currentStroke) {
+                page.strokes.push(currentStroke);
+                currentStroke = null;
+                tempCtx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                renderPaperCanvas();
+                saveData();
+                renderSidebarPages();
+            }
+        });
+
+        // ==========================================
+        // 8. SIDEBAR RENDERING & LIVE THUMBNAILS
+        // ==========================================
+        function renderSidebarNotebooks() {
+            const list = document.getElementById('notebooks-list');
+            list.innerHTML = '';
+
+            appData.notebooks.forEach(nb => {
+                const isActive = nb.id === appData.activeNotebookId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-700 active:bg-slate-100'}`;
+
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2.5 min-w-0 flex-1';
+                left.innerHTML = `
+                    <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${nb.color}"></span>
+                    <span class="text-xs truncate">${nb.title}</span>
+                `;
+                row.appendChild(left);
+
+                const right = document.createElement('div');
+                right.className = 'flex items-center gap-2 flex-shrink-0';
+                right.innerHTML = `<span class="text-[11px] text-slate-400 font-medium">${nb.pages.length}p</span>`;
+
+                if (appData.notebooks.length > 1) {
+                    const delBtn = document.createElement('button');
+                    delBtn.ariaLabel = 'Delete Notebook';
+                    delBtn.className = 'p-1 rounded-lg text-slate-400 active:text-red-600 transition';
+                    delBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>`;
+                    delBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        openConfirmDialog('Delete Notebook', `Delete "${nb.title}" and all its pages?`, () => {
+                            appData.notebooks = appData.notebooks.filter(item => item.id !== nb.id);
+                            if (appData.activeNotebookId === nb.id) {
+                                appData.activeNotebookId = appData.notebooks[0].id;
+                                appData.activePageIndex = 0;
+                            }
+                            undoStack = [];
+                            redoStack = [];
+                            saveData();
+                            renderAll();
+                            updateUndoRedoButtons();
+                        });
+                    });
+                    right.appendChild(delBtn);
+                }
+
+                row.appendChild(right);
+                row.addEventListener('click', () => {
+                    appData.activeNotebookId = nb.id;
+                    appData.activePageIndex = 0;
+                    undoStack = [];
+                    redoStack = [];
+                    clearSelection();
+                    saveData();
+                    renderAll();
+                    updateUndoRedoButtons();
+                });
+
+                list.appendChild(row);
+            });
+        }
+
+        function drawPageThumbnail(canvas, page) {
+            const w = canvas.width;
+            const h = canvas.height;
+            const ctx = canvas.getContext('2d');
+            const scale = w / PAPER_WIDTH;
+
+            ctx.save();
+            ctx.scale(scale, scale);
+            drawPaperTemplate(ctx, page.template, PAPER_WIDTH, PAPER_HEIGHT);
+
+            for (const stroke of page.strokes) {
+                drawSingleStroke(ctx, stroke);
+            }
+
+            for (const obj of page.objects) {
+                if (obj.type === 'sticky') {
+                    ctx.fillStyle = obj.bgColor || '#fef08a';
+                    ctx.fillRect(obj.x, obj.y, obj.width || 200, 130);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = '14px Inter, sans-serif';
+                    ctx.fillText((obj.text || '').slice(0, 26), obj.x + 12, obj.y + 28);
+                } else {
+                    ctx.fillStyle = obj.color || '#1e293b';
+                    ctx.font = `${obj.fontSize || 18}px Inter, sans-serif`;
+                    const firstLine = (obj.text || '').split('\n')[0];
+                    ctx.fillText(firstLine.slice(0, 36), obj.x, obj.y + (obj.fontSize || 18));
+                }
+            }
+            ctx.restore();
+        }
+
+        function renderSidebarPages() {
+            const nb = getActiveNotebook();
+            const grid = document.getElementById('pages-grid');
+            const countLabel = document.getElementById('sidebar-page-count');
+            countLabel.textContent = `${nb.pages.length} ${nb.pages.length === 1 ? 'page' : 'pages'}`;
+            grid.innerHTML = '';
+
+            nb.pages.forEach((page, idx) => {
+                const isSelected = idx === appData.activePageIndex;
+                const card = document.createElement('div');
+                card.className = `relative rounded-2xl p-1.5 bg-white border-2 transition cursor-pointer flex flex-col items-center ${isSelected ? 'border-blue-600 shadow-sm' : 'border-slate-200'}`;
+
+                const thumbWrap = document.createElement('div');
+                thumbWrap.className = 'w-full aspect-[816/1056] rounded-lg overflow-hidden border border-slate-100 bg-white relative';
+
+                const thumbCanvas = document.createElement('canvas');
+                thumbCanvas.width = 164;
+                thumbCanvas.height = 212;
+                thumbCanvas.className = 'w-full h-full block';
+                drawPageThumbnail(thumbCanvas, page);
+                thumbWrap.appendChild(thumbCanvas);
+
+                if (nb.pages.length > 1) {
+                    const delBtn = document.createElement('button');
+                    delBtn.ariaLabel = `Delete Page ${idx + 1}`;
+                    delBtn.className = 'absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-800/75 text-white text-[11px] flex items-center justify-center active:bg-red-600 transition';
+                    delBtn.innerHTML = '✕';
+                    delBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        openConfirmDialog('Delete Page', `Remove Page ${idx + 1} from ${nb.title}?`, () => {
+                            nb.pages.splice(idx, 1);
+                            if (appData.activePageIndex >= nb.pages.length) {
+                                appData.activePageIndex = nb.pages.length - 1;
+                            }
+                            undoStack = [];
+                            redoStack = [];
+                            clearSelection();
+                            saveData();
+                            renderAll();
+                            updateUndoRedoButtons();
+                        });
+                    });
+                    thumbWrap.appendChild(delBtn);
+                }
+
+                card.appendChild(thumbWrap);
+
+                const label = document.createElement('div');
+                label.className = `mt-1.5 text-xs font-semibold ${isSelected ? 'text-blue-600' : 'text-slate-600'}`;
+                label.textContent = `Page ${idx + 1}`;
+                card.appendChild(label);
+
+                card.addEventListener('click', () => {
+                    appData.activePageIndex = idx;
+                    undoStack = [];
+                    redoStack = [];
+                    clearSelection();
+                    saveData();
+                    renderAll();
+                    updateUndoRedoButtons();
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 9. TOOLBAR & OPTIONS UI SYNC
+        // ==========================================
+        function renderColorPalettes() {
+            const penPalette = document.getElementById('color-palette');
+            penPalette.innerHTML = '';
+            const colors = toolState.activeTool === 'highlighter' ? HIGHLIGHT_COLORS : INK_COLORS;
+            const currentColor = toolState.activeTool === 'highlighter' ? toolState.highlightColor : toolState.color;
+
+            colors.forEach(hex => {
+                const btn = document.createElement('button');
+                btn.ariaLabel = `Select Color ${hex}`;
+                const active = currentColor.toLowerCase() === hex.toLowerCase();
+                btn.className = `w-6 h-6 rounded-full transition flex-shrink-0 ${active ? 'ring-2 ring-offset-2 ring-blue-600 scale-105' : ''}`;
+                btn.style.backgroundColor = hex;
+                btn.addEventListener('click', () => {
+                    if (toolState.activeTool === 'highlighter') {
+                        toolState.highlightColor = hex;
+                    } else {
+                        toolState.color = hex;
+                    }
+                    renderColorPalettes();
+                });
+                penPalette.appendChild(btn);
+            });
+
+            const shapePalette = document.getElementById('shape-color-palette');
+            shapePalette.innerHTML = '';
+            INK_COLORS.forEach(hex => {
+                const btn = document.createElement('button');
+                btn.ariaLabel = `Select Shape Color ${hex}`;
+                const active = toolState.shapeColor.toLowerCase() === hex.toLowerCase();
+                btn.className = `w-6 h-6 rounded-full transition flex-shrink-0 ${active ? 'ring-2 ring-offset-2 ring-blue-600 scale-105' : ''}`;
+                btn.style.backgroundColor = hex;
+                btn.addEventListener('click', () => {
+                    toolState.shapeColor = hex;
+                    renderColorPalettes();
+                });
+                shapePalette.appendChild(btn);
+            });
+
+            const textPalette = document.getElementById('text-color-palette');
+            textPalette.innerHTML = '';
+            INK_COLORS.forEach(hex => {
+                const btn = document.createElement('button');
+                btn.ariaLabel = `Select Text Color ${hex}`;
+                const active = toolState.textColor.toLowerCase() === hex.toLowerCase();
+                btn.className = `w-6 h-6 rounded-full transition flex-shrink-0 ${active ? 'ring-2 ring-offset-2 ring-blue-600 scale-105' : ''}`;
+                btn.style.backgroundColor = hex;
+                btn.addEventListener('click', () => {
+                    toolState.textColor = hex;
+                    renderColorPalettes();
+                });
+                textPalette.appendChild(btn);
+            });
+        }
+
+        function syncToolUI() {
+            const tool = toolState.activeTool;
+
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                const isThis = btn.dataset.tool === tool;
+                if (isThis) {
+                    btn.className = 'tool-btn p-2 rounded-xl bg-blue-600 text-white shadow-sm transition flex items-center justify-center';
+                } else {
+                    btn.className = 'tool-btn p-2 rounded-xl text-slate-600 active:bg-slate-200 transition flex items-center justify-center';
+                }
+            });
+
+            const wrapper = document.getElementById('options-bar-wrapper');
+            const toolsWithOptions = ['pen', 'highlighter', 'eraser', 'shape', 'text', 'lasso'];
+            if (toolState.optionsOpen && toolsWithOptions.includes(tool)) {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
+            }
+
+            const penGroup = document.getElementById('pen-options-group');
+            const eraserGroup = document.getElementById('eraser-options-group');
+            const shapeGroup = document.getElementById('shape-options-group');
+            const textGroup = document.getElementById('text-options-group');
+            const lassoGroup = document.getElementById('lasso-options-group');
+
+            [penGroup, eraserGroup, shapeGroup, textGroup, lassoGroup].forEach(g => {
+                g.classList.add('hidden');
+                g.classList.remove('flex');
+            });
+
+            if (tool === 'pen' || tool === 'highlighter') {
+                penGroup.classList.remove('hidden');
+                penGroup.classList.add('flex');
+            } else if (tool === 'eraser') {
+                eraserGroup.classList.remove('hidden');
+                eraserGroup.classList.add('flex');
+            } else if (tool === 'shape') {
+                shapeGroup.classList.remove('hidden');
+                shapeGroup.classList.add('flex');
+            } else if (tool === 'text') {
+                textGroup.classList.remove('hidden');
+                textGroup.classList.add('flex');
+            } else if (tool === 'lasso') {
+                lassoGroup.classList.remove('hidden');
+                lassoGroup.classList.add('flex');
+            }
+
+            inkCanvas.style.cursor = tool === 'lasso' ? 'default' : (tool === 'text' ? 'text' : 'crosshair');
+            renderColorPalettes();
+        }
+
+        function updateHeaderInfo() {
+            const nb = getActiveNotebook();
+            const page = getActivePage();
+            document.getElementById('header-notebook-title').textContent = nb.title;
+            document.getElementById('header-notebook-badge').style.backgroundColor = nb.color;
+
+            document.querySelectorAll('.template-option').forEach(btn => {
+                const isCurrent = btn.dataset.template === page.template;
+                btn.classList.toggle('bg-blue-50', isCurrent);
+                btn.classList.toggle('text-blue-700', isCurrent);
+                btn.classList.toggle('font-semibold', isCurrent);
+            });
+        }
+
+        function applyZoom() {
+            paperZoomWrapper.style.transform = `scale(${toolState.zoom})`;
+            paperZoomWrapper.style.marginBottom = `${(toolState.zoom - 1) * PAPER_HEIGHT}px`;
+            document.getElementById('zoom-level-text').textContent = `${Math.round(toolState.zoom * 100)}%`;
+        }
+
+        function renderAll() {
+            updateHeaderInfo();
+            renderSidebarNotebooks();
+            renderSidebarPages();
+            renderPaperCanvas();
+            renderObjects();
+            syncToolUI();
+            applyZoom();
+        }
+
+        // ==========================================
+        // 10. DIALOGS, DROPDOWNS & EVENTS
+        // ==========================================
+        function closeAllDropdowns() {
+            document.getElementById('template-dropdown').classList.add('hidden');
+            document.getElementById('export-dropdown').classList.add('hidden');
+        }
+
+        function openConfirmDialog(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function exportPageAsPNG() {
+            const page = getActivePage();
+            const out = document.createElement('canvas');
+            out.width = PAPER_WIDTH;
+            out.height = PAPER_HEIGHT;
+            const ctx = out.getContext('2d');
+
+            drawPaperTemplate(ctx, page.template, PAPER_WIDTH, PAPER_HEIGHT);
+            for (const s of page.strokes) {
+                drawSingleStroke(ctx, s);
+            }
+            for (const o of page.objects) {
+                if (o.type === 'sticky') {
+                    ctx.fillStyle = o.bgColor || '#fef08a';
+                    ctx.fillRect(o.x, o.y, o.width || 200, 140);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = '14px Inter, sans-serif';
+                    const lines = (o.text || '').split('\n');
+                    lines.forEach((line, idx) => {
+                        ctx.fillText(line, o.x + 14, o.y + 32 + idx * 20);
+                    });
+                } else {
+                    ctx.fillStyle = o.color || '#1e293b';
+                    ctx.font = `${o.fontSize || 18}px Inter, sans-serif`;
+                    const lines = (o.text || '').split('\n');
+                    lines.forEach((line, idx) => {
+                        ctx.fillText(line, o.x + 6, o.y + (o.fontSize || 18) + idx * ((o.fontSize || 18) * 1.35));
+                    });
+                }
+            }
+
+            const link = document.createElement('a');
+            link.download = `${getActiveNotebook().title}-Page-${appData.activePageIndex + 1}.png`;
+            link.href = out.toDataURL('image/png');
+            link.click();
+        }
+
+        function exportGoogleDriveBackupFile() {
+            const nb = getActiveNotebook();
+            const backupPayload = {
+                app: 'NoteCraft',
+                exportedAt: new Date().toISOString(),
+                owner: activeProfile,
+                notebook: nb
+            };
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `${nb.title}-GoogleDrive-Backup.json`;
+            link.href = url;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function bindEvents() {
+            // Connect Google Drive (Official Google Account Chooser + Drive Permission Prompt)
+            document.getElementById('google-signin-btn').addEventListener('click', () => {
+                const errorBox = document.getElementById('login-error-box');
+                const gBtn = document.getElementById('google-signin-btn');
+                errorBox.classList.add('hidden');
+
+                const clientId = getActiveClientId();
+
+                if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+                    errorBox.textContent = 'Google Sign-In library is still loading. Please wait a moment and tap again.';
+                    errorBox.classList.remove('hidden');
+                    return;
+                }
+
+                gBtn.disabled = true;
+                gBtn.querySelector('span').textContent = 'Opening Google Account Chooser...';
+
+                try {
+                    googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+                        client_id: clientId,
+                        scope: DRIVE_SCOPES,
+                        prompt: 'select_account',
+                        callback: async (tokenResponse) => {
+                            if (tokenResponse.error || !tokenResponse.access_token) {
+                                gBtn.disabled = false;
+                                gBtn.querySelector('span').textContent = 'Sign in with Google';
+                                errorBox.textContent = tokenResponse.error_description || 'Google Drive authorization was cancelled or blocked.';
+                                errorBox.classList.remove('hidden');
+                                return;
+                            }
+
+                            try {
+                                googleAccessToken = tokenResponse.access_token;
+                                const profile = await fetchGoogleUserProfile(googleAccessToken);
+                                activeProfile = profile;
+
+                                document.getElementById('sidebar-user-name').textContent = profile.name;
+                                document.getElementById('sidebar-user-email').textContent = profile.email;
+                                document.getElementById('sidebar-user-avatar').textContent = profile.name.charAt(0).toUpperCase();
+
+                                await loadFromStudentGoogleDrive();
+
+                                document.getElementById('login-screen').classList.add('hidden');
+                                renderAll();
+                                updateUndoRedoButtons();
+                            } catch (err) {
+                                errorBox.textContent = err.message || 'Failed to load notebooks from your Google Drive.';
+                                errorBox.classList.remove('hidden');
+                            } finally {
+                                gBtn.disabled = false;
+                                gBtn.querySelector('span').textContent = 'Sign in with Google';
+                            }
+                        },
+                        error_callback: (err) => {
+                            gBtn.disabled = false;
+                            gBtn.querySelector('span').textContent = 'Sign in with Google';
+                            errorBox.textContent = (err && err.message) ? err.message : 'Google Sign-In popup could not open. Please allow popups in your browser and ensure this page URL is authorized.';
+                            errorBox.classList.remove('hidden');
+                        }
+                    });
+
+                    googleTokenClient.requestAccessToken({ prompt: 'select_account' });
+                } catch (err) {
+                    gBtn.disabled = false;
+                    gBtn.querySelector('span').textContent = 'Sign in with Google';
+                    errorBox.textContent = err.message || 'Unable to start Google Sign-In.';
+                    errorBox.classList.remove('hidden');
+                }
+            });
+
+            // Sign Out Button in Sidebar (Revokes token & returns to Google Account Chooser)
+            document.getElementById('sign-out-btn').addEventListener('click', async () => {
+                await persistToGoogleDriveNow();
+                if (googleAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
+                    try { window.google.accounts.oauth2.revoke(googleAccessToken); } catch (_) {}
+                }
+                activeProfile = null;
+                googleAccessToken = null;
+                googleDriveFileId = null;
+                undoStack = [];
+                redoStack = [];
+                clearSelection();
+                document.getElementById('login-screen').classList.remove('hidden');
+            });
+
+            // Sidebar toggle
+            document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
+                toolState.sidebarOpen = !toolState.sidebarOpen;
+                const sb = document.getElementById('left-sidebar');
+                if (toolState.sidebarOpen) {
+                    sb.classList.remove('hidden');
+                } else {
+                    sb.classList.add('hidden');
+                }
+            });
+
+            // Undo & Redo
+            document.getElementById('undo-btn').addEventListener('click', undo);
+            document.getElementById('redo-btn').addEventListener('click', redo);
+
+            // Core tools selection & second-tap options toggle
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const clickedTool = btn.dataset.tool;
+                    if (toolState.activeTool === clickedTool) {
+                        toolState.optionsOpen = !toolState.optionsOpen;
+                    } else {
+                        toolState.activeTool = clickedTool;
+                        toolState.optionsOpen = clickedTool === 'lasso' && (selectedStrokeIndices.length > 0 || selectedObjectIds.length > 0);
+                        if (clickedTool !== 'lasso') {
+                            clearSelection();
+                        }
+                    }
+                    syncToolUI();
+                });
+            });
+
+            // Pen stroke sizes
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.size = Number(btn.dataset.size);
+                    document.querySelectorAll('.size-btn').forEach(b => {
+                        b.classList.remove('bg-blue-50', 'ring-1', 'ring-blue-500');
+                    });
+                    btn.classList.add('bg-blue-50', 'ring-1', 'ring-blue-500');
+                });
+            });
+
+            // Eraser modes & sizes
+            document.querySelectorAll('.eraser-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.eraserMode = btn.dataset.eraserMode;
+                    document.querySelectorAll('.eraser-mode-btn').forEach(b => {
+                        b.className = 'eraser-mode-btn px-2.5 h-7 rounded-lg text-xs font-medium text-slate-600 active:bg-slate-100 transition';
+                    });
+                    btn.className = 'eraser-mode-btn px-2.5 h-7 rounded-lg text-xs font-medium bg-blue-600 text-white transition';
+                });
+            });
+
+            document.querySelectorAll('.eraser-size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.eraserSize = Number(btn.dataset.eraserSize);
+                    document.querySelectorAll('.eraser-size-btn').forEach(b => {
+                        b.classList.remove('bg-blue-50', 'ring-1', 'ring-blue-500');
+                    });
+                    btn.classList.add('bg-blue-50', 'ring-1', 'ring-blue-500');
+                });
+            });
+
+            // Shapes selector (Rect, Circle, Triangle) & border thickness
+            document.querySelectorAll('.shape-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.shapeType = btn.dataset.shape;
+                    document.querySelectorAll('.shape-type-btn').forEach(b => {
+                        b.className = 'shape-type-btn w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 active:bg-slate-100 transition';
+                    });
+                    btn.className = 'shape-type-btn w-7 h-7 rounded-lg flex items-center justify-center bg-blue-50 text-blue-600 ring-1 ring-blue-500 transition';
+                });
+            });
+
+            document.querySelectorAll('.shape-size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.shapeSize = Number(btn.dataset.size);
+                    document.querySelectorAll('.shape-size-btn').forEach(b => {
+                        b.classList.remove('bg-blue-50', 'ring-1', 'ring-blue-500');
+                    });
+                    btn.classList.add('bg-blue-50', 'ring-1', 'ring-blue-500');
+                });
+            });
+
+            // Text font sizes
+            document.querySelectorAll('.font-size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toolState.fontSize = Number(btn.dataset.fontSize);
+                    document.querySelectorAll('.font-size-btn').forEach(b => {
+                        b.className = 'font-size-btn px-2 h-7 rounded-lg text-xs font-medium text-slate-600 active:bg-slate-100 transition';
+                    });
+                    btn.className = 'font-size-btn px-2 h-7 rounded-lg text-xs font-medium bg-blue-50 text-blue-600 ring-1 ring-blue-500 transition';
+                });
+            });
+
+            // Lasso Delete & Done buttons
+            document.getElementById('delete-selection-btn').addEventListener('click', () => {
+                const page = getActivePage();
+                pushUndoSnapshot();
+                page.strokes = page.strokes.filter((_, idx) => !selectedStrokeIndices.includes(idx));
+                page.objects = page.objects.filter(o => !selectedObjectIds.includes(o.id));
+                clearSelection();
+                saveData();
+                renderAll();
+            });
+
+            document.getElementById('deselect-lasso-btn').addEventListener('click', clearSelection);
+
+            // Add New Page
+            document.getElementById('add-page-btn').addEventListener('click', () => {
+                const nb = getActiveNotebook();
+                const currentPage = getActivePage();
+                nb.pages.splice(appData.activePageIndex + 1, 0, {
+                    id: 'pg-' + Date.now(),
+                    template: currentPage.template || nb.defaultTemplate || 'small_boxes',
+                    strokes: [],
+                    objects: []
+                });
+                appData.activePageIndex += 1;
+                undoStack = [];
+                redoStack = [];
+                clearSelection();
+                saveData();
+                renderAll();
+                updateUndoRedoButtons();
+            });
+
+            // Paper Template Popover
+            document.getElementById('template-menu-btn').addEventListener('click', e => {
+                e.stopPropagation();
+                const menu = document.getElementById('template-dropdown');
+                const wasHidden = menu.classList.contains('hidden');
+                closeAllDropdowns();
+                if (wasHidden) menu.classList.remove('hidden');
+            });
+
+            document.querySelectorAll('.template-option').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const page = getActivePage();
+                    pushUndoSnapshot();
+                    page.template = btn.dataset.template;
+                    closeAllDropdowns();
+                    saveData();
+                    renderAll();
+                });
+            });
+
+            // Export Popover
+            document.getElementById('export-menu-btn').addEventListener('click', e => {
+                e.stopPropagation();
+                const menu = document.getElementById('export-dropdown');
+                const wasHidden = menu.classList.contains('hidden');
+                closeAllDropdowns();
+                if (wasHidden) menu.classList.remove('hidden');
+            });
+
+            document.getElementById('export-png-btn').addEventListener('click', () => {
+                closeAllDropdowns();
+                exportPageAsPNG();
+            });
+
+            document.getElementById('backup-gdrive-btn').addEventListener('click', () => {
+                closeAllDropdowns();
+                exportGoogleDriveBackupFile();
+            });
+
+            document.getElementById('export-print-btn').addEventListener('click', () => {
+                closeAllDropdowns();
+                window.print();
+            });
+
+            document.getElementById('clear-page-btn').addEventListener('click', () => {
+                closeAllDropdowns();
+                openConfirmDialog('Clear Page', 'Erase all ink, shapes, and notes on this page?', () => {
+                    const page = getActivePage();
+                    pushUndoSnapshot();
+                    page.strokes = [];
+                    page.objects = [];
+                    clearSelection();
+                    saveData();
+                    renderAll();
+                });
+            });
+
+            // Zoom Controls
+            document.getElementById('zoom-in-btn').addEventListener('click', () => {
+                toolState.zoom = Math.min(2.0, +(toolState.zoom + 0.15).toFixed(2));
+                applyZoom();
+            });
+            document.getElementById('zoom-out-btn').addEventListener('click', () => {
+                toolState.zoom = Math.max(0.5, +(toolState.zoom - 0.15).toFixed(2));
+                applyZoom();
+            });
+
+            // Create New Notebook Modal
+            document.getElementById('open-new-notebook-btn').addEventListener('click', () => {
+                document.getElementById('new-notebook-title').value = '';
+                document.getElementById('new-notebook-modal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('new-notebook-title').focus(), 20);
+            });
+
+            document.querySelectorAll('.nb-color-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedNewNotebookColor = btn.dataset.nbColor;
+                    document.querySelectorAll('.nb-color-btn').forEach(b => {
+                        b.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500');
+                    });
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+                });
+            });
+
+            document.getElementById('cancel-notebook-btn').addEventListener('click', () => {
+                document.getElementById('new-notebook-modal').classList.add('hidden');
+            });
+
+            document.getElementById('create-notebook-btn').addEventListener('click', () => {
+                const rawTitle = document.getElementById('new-notebook-title').value.trim();
+                const title = rawTitle || `Notebook ${appData.notebooks.length + 1}`;
+                const template = document.getElementById('new-notebook-template').value;
+                const newId = 'nb-' + Date.now();
+
+                appData.notebooks.push({
+                    id: newId,
+                    title,
+                    color: selectedNewNotebookColor,
+                    defaultTemplate: template,
+                    pages: [
+                        {
+                            id: 'pg-' + Date.now(),
+                            template,
+                            strokes: [],
+                            objects: []
+                        }
+                    ]
+                });
+                appData.activeNotebookId = newId;
+                appData.activePageIndex = 0;
+                undoStack = [];
+                redoStack = [];
+                clearSelection();
+                saveData();
+                document.getElementById('new-notebook-modal').classList.add('hidden');
+                renderAll();
+                updateUndoRedoButtons();
+            });
+
+            // Confirm Modal
+            document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+                document.getElementById('confirm-modal').classList.add('hidden');
+                confirmCallback = null;
+            });
+            document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+                document.getElementById('confirm-modal').classList.add('hidden');
+                if (typeof confirmCallback === 'function') {
+                    confirmCallback();
+                }
+                confirmCallback = null;
+            });
+
+            // Close floating dropdowns when tapping outside
+            document.addEventListener('click', e => {
+                const tplMenu = document.getElementById('template-dropdown');
+                const expMenu = document.getElementById('export-dropdown');
+                if (!tplMenu.contains(e.target) && e.target.id !== 'template-menu-btn') {
+                    tplMenu.classList.add('hidden');
+                }
+                if (!expMenu.contains(e.target) && e.target.id !== 'export-menu-btn') {
+                    expMenu.classList.add('hidden');
+                }
+            });
+        }
+
+        // ==========================================
+        // 11. BOOTSTRAP
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!toolState.sidebarOpen) {
+                document.getElementById('left-sidebar').classList.add('hidden');
+            }
+            if (window.innerWidth < 1100) {
+                const avail = window.innerWidth - (toolState.sidebarOpen ? 300 : 48);
+                toolState.zoom = Math.max(0.55, Math.min(1, +(avail / PAPER_WIDTH).toFixed(2)));
+            }
+            bindEvents();
+        });
+    </script>
+</body>
+</html>
